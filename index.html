@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8">
+  <title>Minecraft Segédprogram 🟩</title>
+  <style>
+    body {
+      background: #1e1e1e;
+      color: #e0e0e0;
+      font-family: Arial, sans-serif;
+      margin: 0; padding: 0;
+    }
+    header {
+      background: #2ecc71;
+      color: #000;
+      text-align: center;
+      font-size: 28px;
+      padding: 20px;
+    }
+    section { max-width: 900px; margin: auto; padding: 20px; }
+    .card {
+      background: #2a2a2a;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+    }
+    input, select, button {
+      padding: 8px; border-radius: 6px; border: none;
+      margin-top: 5px;
+    }
+    button {
+      background: #2ecc71; cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover { background: #27ae60; }
+    .result { margin-top: 10px; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+<header>Minecraft Segédprogram 🟩</header>
+
+<section>
+
+  <!-- SMART Inventory Calculator -->
+  <div class="card">
+    <h2>📦 SMART Inventory / Shulker Kalkulátor</h2>
+    <p>Írd be az itemeket (név + darabszám), például:<br>
+       <code>dirt 257, cobblestone 1024, diamond 17</code></p>
+    <textarea id="itemsList" rows="4" style="width:100%;"></textarea><br>
+    <button onclick="calcSmartStorage()">Számolás</button>
+    <div class="result" id="smartResult"></div>
+  </div>
+
+  <!-- Farm Efficiency Analyzer -->
+  <div class="card">
+    <h2>🌾 Farm Efficiency Analyzer</h2>
+    <label>Farm típus:</label>
+    <select id="farmType">
+      <option value="iron">Iron Farm</option>
+      <option value="mob">Mob Farm</option>
+      <option value="sugar">Sugar Cane Farm</option>
+    </select><br>
+    <label>Chunk méret:</label>
+    <input type="number" id="chunkSize" placeholder="pl. 4" /><br>
+    <label>Tick Speed:</label>
+    <input type="number" id="tickSpeed" placeholder="pl. 20" /><br>
+    <label>AFK idő (perc):</label>
+    <input type="number" id="afkMin" placeholder="pl. 60" /><br>
+    <button onclick="analyzeFarm()">Elemzés</button>
+    <div class="result" id="farmResult"></div>
+  </div>
+
+</section>
+
+<script>
+
+//////////////////////////
+// SMART STORAGE CALC
+//////////////////////////
+
+// Egyszerű stack méretek (később Minecraft Data API-ból töltve)
+const STACK_SIZES = {
+  "dirt": 64,
+  "cobblestone": 64,
+  "diamond": 64,
+  "iron_ingot": 64,
+  // további itemek ide jönnek majd...
+};
+
+function calcSmartStorage() {
+  const raw = document.getElementById("itemsList").value.trim();
+  if (!raw) return;
+  
+  const parts = raw.split(",");
+  let totalSlots = 0;
+  let overflow = [];
+  
+  // összegzés
+  let items = {};
+  for (let p of parts) {
+    let [name, count] = p.trim().split(/\s+/);
+    items[name] = (items[name] || 0) + Number(count);
+  }
+
+  // slot számítás
+  for (let name in items) {
+    const count = items[name];
+    const stackSize = STACK_SIZES[name] || 64; // alapértelmezett
+    totalSlots += Math.ceil(count / stackSize);
+  }
+
+  // shulker / chest logika
+  const shulkerSlots = 27;
+  const chestSlots = 27 * 2; // double chest
+  let needShulker = Math.floor(totalSlots / shulkerSlots);
+  let remSlots = totalSlots % shulkerSlots;
+
+  let out = `Szükséges slotok: ${totalSlots}<br>`;
+  out += `Shulker ládák: ${needShulker}`;
+
+  if (remSlots > 0) {
+    if (remSlots <= chestSlots) {
+      out += ` + 1 double chest`;
+    } else {
+      needShulker++;
+      out += ` + extra shulker (overflow)`;
+    }
+  }
+
+  document.getElementById("smartResult").innerHTML = out;
+}
+
+
+//////////////////////////
+// FARM ANALYZER
+//////////////////////////
+
+function analyzeFarm() {
+  const farm = document.getElementById("farmType").value;
+  const chunk = Number(document.getElementById("chunkSize").value);
+  const ticks = Number(document.getElementById("tickSpeed").value);
+  const afkMin = Number(document.getElementById("afkMin").value);
+
+  if (!chunk || !ticks || !afkMin) {
+    return document.getElementById("farmResult").innerText =
+      "Hiányzó bemenet!";
+  }
+
+  // nagyon egyszerű modellek, később finomíthatóak
+  let ratePerTick;
+  switch (farm) {
+    case "iron": ratePerTick = 0.8; break;
+    case "mob": ratePerTick = 1.2; break;
+    case "sugar": ratePerTick = 2.5; break;
+    default: ratePerTick = 1;
+  }
+
+  const itemsPerHour = (ratePerTick * chunk * (3600 / ticks)).toFixed(1);
+  const totalDrops = itemsPerHour * (afkMin / 60);
+
+  // shulker kalkuláció
+  const shulkersNeeded = Math.ceil(totalDrops / (27 * 64));
+
+  let out = `Farm típus: ${farm}<br>`;
+  out += `Becsült termelés: ${itemsPerHour} item/óra<br>`;
+  out += `AFK alatt összesen: ${Math.floor(totalDrops)} item<br>`;
+  out += `Szükséges shulker ládák: ${shulkersNeeded}`;
+
+  document.getElementById("farmResult").innerHTML = out;
+}
+</script>
+
+</body>
+</html>
+
